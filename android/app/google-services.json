@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "884888438319",
+    "project_id": "jhun-16535",
+    "storage_bucket": "jhun-16535.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:884888438319:android:54ac613cbbed71fa02a8da",
+        "android_client_info": {
+          "package_name": "com.example.jun_patrick_loginui"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCTbjwcMSt397zXm3oav-n1Xet_m9xja7o"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
