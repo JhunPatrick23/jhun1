@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'diary_page.dart';
+import 'diary.dart';
 import 'weather_page.dart';
 import 'special_feature_page.dart';
 import 'login.dart'; // make sure to import your login page

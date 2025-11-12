@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 class ForgotPasswordPage extends StatefulWidget {
   const ForgotPasswordPage({super.key});
@@ -8,15 +9,9 @@ class ForgotPasswordPage extends StatefulWidget {
 }
 
 class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
-  final TextEditingController latestPasswordController =
-      TextEditingController();
-  final TextEditingController newPasswordController = TextEditingController();
-  final TextEditingController confirmPasswordController =
-      TextEditingController();
+  final TextEditingController emailController = TextEditingController();
 
-  bool _showLatestPassword = false;
-  bool _showNewPassword = false;
-  bool _showConfirmPassword = false;
+  bool _isSending = false;
 
   @override
   Widget build(BuildContext context) {
@@ -31,7 +26,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
         backgroundColor: backgroundColor,
         elevation: 0,
         title: const Text(
-          'Change Password',
+          'Forgot Password',
           style: TextStyle(
             color: Color(0xFF3B6B4B),
             fontFamily: 'Poppins',
@@ -48,65 +43,37 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
             const Icon(Icons.lock_outline, size: 100, color: Color(0xFF3B6B4B)),
             const SizedBox(height: 20),
             const Text(
-              "Enter your current and new password below.",
+              "Enter your email to receive a password reset link.",
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 16, fontFamily: 'Poppins'),
             ),
             const SizedBox(height: 30),
 
-            // Latest Password
-            _buildPasswordField(
-              controller: latestPasswordController,
-              hint: 'Enter your latest password',
-              icon: Icons.lock_outline,
-              fieldColor: fieldColor,
-              obscureText: !_showLatestPassword,
-              showPassword: _showLatestPassword,
-              onToggle: () {
-                setState(() {
-                  _showLatestPassword = !_showLatestPassword;
-                });
-              },
-            ),
-            const SizedBox(height: 16),
-
-            // New Password
-            _buildPasswordField(
-              controller: newPasswordController,
-              hint: 'Enter your new password',
-              icon: Icons.lock_reset,
-              fieldColor: fieldColor,
-              obscureText: !_showNewPassword,
-              showPassword: _showNewPassword,
-              onToggle: () {
-                setState(() {
-                  _showNewPassword = !_showNewPassword;
-                });
-              },
-            ),
-            const SizedBox(height: 16),
-
-            // Confirm Password
-            _buildPasswordField(
-              controller: confirmPasswordController,
-              hint: 'Confirm your new password',
-              icon: Icons.check_circle_outline,
-              fieldColor: fieldColor,
-              obscureText: !_showConfirmPassword,
-              showPassword: _showConfirmPassword,
-              onToggle: () {
-                setState(() {
-                  _showConfirmPassword = !_showConfirmPassword;
-                });
-              },
+            // Email input
+            Container(
+              decoration: BoxDecoration(
+                color: fieldColor,
+                borderRadius: BorderRadius.circular(32),
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: TextField(
+                controller: emailController,
+                keyboardType: TextInputType.emailAddress,
+                decoration: const InputDecoration(
+                  border: InputBorder.none,
+                  hintText: 'Enter your email',
+                  hintStyle: TextStyle(fontFamily: 'Poppins'),
+                  prefixIcon: Icon(Icons.email, color: Color(0xFF3B6B4B)),
+                ),
+              ),
             ),
             const SizedBox(height: 40),
 
-            // Buttons (Continue + Cancel)
+            // Buttons
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
               children: [
-                // Continue Button
+                // Send Reset Link Button
                 Expanded(
                   child: ElevatedButton(
                     style: ElevatedButton.styleFrom(
@@ -116,46 +83,20 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
                         borderRadius: BorderRadius.circular(32),
                       ),
                     ),
-                    onPressed: () {
-                      String latest = latestPasswordController.text.trim();
-                      String newPass = newPasswordController.text.trim();
-                      String confirm = confirmPasswordController.text.trim();
-
-                      if (latest.isEmpty ||
-                          newPass.isEmpty ||
-                          confirm.isEmpty) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Please fill out all fields.'),
-                            backgroundColor: Colors.redAccent,
+                    onPressed: _isSending ? null : _sendResetEmail,
+                    child: _isSending
+                        ? const CircularProgressIndicator(
+                            color: Colors.white,
+                          )
+                        : const Text(
+                            'Send Link',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 18,
+                              fontFamily: 'Poppins',
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
-                        );
-                      } else if (newPass != confirm) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('New passwords do not match!'),
-                            backgroundColor: Colors.redAccent,
-                          ),
-                        );
-                      } else {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Password successfully changed!'),
-                            backgroundColor: Color(0xFF3B6B4B),
-                          ),
-                        );
-                        Navigator.pop(context);
-                      }
-                    },
-                    child: const Text(
-                      'Continue',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 18,
-                        fontFamily: 'Poppins',
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
                   ),
                 ),
                 const SizedBox(width: 16),
@@ -191,43 +132,50 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
     );
   }
 
-  // 🔒 Password TextField with "Show / Hide" text button
-  Widget _buildPasswordField({
-    required TextEditingController controller,
-    required String hint,
-    required IconData icon,
-    required Color fieldColor,
-    required bool obscureText,
-    required bool showPassword,
-    required VoidCallback onToggle,
-  }) {
-    return Container(
-      decoration: BoxDecoration(
-        color: fieldColor,
-        borderRadius: BorderRadius.circular(32),
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      child: TextField(
-        controller: controller,
-        obscureText: obscureText,
-        decoration: InputDecoration(
-          border: InputBorder.none,
-          hintText: hint,
-          hintStyle: const TextStyle(fontFamily: 'Poppins'),
-          prefixIcon: Icon(icon, color: const Color(0xFF3B6B4B)),
-          suffixIcon: TextButton(
-            onPressed: onToggle,
-            child: Text(
-              showPassword ? "Hide" : "Show",
-              style: const TextStyle(
-                color: Color(0xFF3B6B4B),
-                fontWeight: FontWeight.bold,
-                fontFamily: 'Poppins',
-              ),
-            ),
-          ),
+  // 🔹 Send password reset email
+  Future<void> _sendResetEmail() async {
+    final email = emailController.text.trim();
+
+    if (email.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please enter your email.'),
+          backgroundColor: Colors.redAccent,
         ),
-      ),
-    );
+      );
+      return;
+    }
+
+    setState(() {
+      _isSending = true;
+    });
+
+    try {
+      await FirebaseAuth.instance.sendPasswordResetEmail(email: email);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Reset link sent! Check your email.'),
+          backgroundColor: Color(0xFF3B6B4B),
+        ),
+      );
+      Navigator.pop(context);
+    } on FirebaseAuthException catch (e) {
+      String message = 'An error occurred.';
+      if (e.code == 'user-not-found') {
+        message = 'No user found with this email.';
+      } else if (e.code == 'invalid-email') {
+        message = 'Invalid email address.';
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(message),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+    } finally {
+      setState(() {
+        _isSending = false;
+      });
+    }
   }
 }

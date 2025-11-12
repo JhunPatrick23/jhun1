@@ -1,6 +1,53 @@
+import 'package:firebase_core/firebase_core.dart'; // <-- add this
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:firebase_database/firebase_database.dart';
 
+// ------------------- DiaryViewPage -------------------
+class DiaryViewPage extends StatelessWidget {
+  final String diaryEntry;
+
+  const DiaryViewPage({super.key, required this.diaryEntry});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFD3E7DF),
+      appBar: AppBar(
+        title: const Text("My Diary Entry"),
+        backgroundColor: const Color(0xFF3B6B4B),
+      ),
+      body: Padding(
+        padding: const EdgeInsets.all(20.0),
+        child: Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: Colors.grey.shade300),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.grey.shade300,
+                blurRadius: 8,
+                offset: const Offset(0, 4),
+              )
+            ],
+          ),
+          child: Text(
+            diaryEntry,
+            style: const TextStyle(
+              fontSize: 16,
+              height: 1.5,
+              fontFamily: 'Poppins',
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ------------------- DiaryPage -------------------
 class DiaryPage extends StatefulWidget {
   const DiaryPage({super.key});
 
@@ -11,30 +58,68 @@ class DiaryPage extends StatefulWidget {
 class _DiaryPageState extends State<DiaryPage> {
   final TextEditingController _titleController = TextEditingController();
   final TextEditingController _entryController = TextEditingController();
-  final List<Map<String, String>> _entries = [];
 
-  void _saveEntry() {
+  // 🔹 Firebase Realtime Database reference with URL
+  final DatabaseReference _dbRef = FirebaseDatabase.instanceFor(
+    app: Firebase.app(),
+    databaseURL: 'https://jhun-16535-default-rtdb.firebaseio.com/',
+  ).ref('entries');
+
+  List<Map<String, dynamic>> _entries = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _listenToEntries();
+  }
+
+  // 🔹 Listen to real-time updates
+  void _listenToEntries() {
+    _dbRef.onValue.listen((DatabaseEvent event) {
+      final data = event.snapshot.value;
+      if (data != null && data is Map) {
+        final loadedEntries = data.entries.map((e) {
+          final value = Map<String, dynamic>.from(e.value);
+          return {
+            'id': e.key,
+            'title': value['title'] ?? '',
+            'text': value['text'] ?? '',
+            'datetime': value['datetime'] ?? '',
+          };
+        }).toList();
+
+        setState(() {
+          _entries = loadedEntries.reversed.toList(); // latest first
+        });
+      } else {
+        setState(() {
+          _entries = [];
+        });
+      }
+    });
+  }
+
+  // 🔹 Save entry to Firebase
+  void _saveEntry() async {
     final title = _titleController.text.trim();
     final text = _entryController.text.trim();
     final dateTime = DateFormat('yyyy-MM-dd – hh:mm a').format(DateTime.now());
 
     if (title.isNotEmpty || text.isNotEmpty) {
-      setState(() {
-        _entries.add({
-          'title': title,
-          'text': text,
-          'datetime': dateTime,
-        });
-        _titleController.clear();
-        _entryController.clear();
+      await _dbRef.push().set({
+        'title': title,
+        'text': text,
+        'datetime': dateTime,
       });
+
+      _titleController.clear();
+      _entryController.clear();
     }
   }
 
-  void _deleteEntry(int index) {
-    setState(() {
-      _entries.removeAt(index);
-    });
+  // 🔹 Delete entry from Firebase
+  void _deleteEntry(String id) async {
+    await _dbRef.child(id).remove();
   }
 
   @override
@@ -69,7 +154,9 @@ class _DiaryPageState extends State<DiaryPage> {
                 hintText: "Title",
                 filled: true,
                 fillColor: Colors.white,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
               style: const TextStyle(fontFamily: 'Poppins'),
             ),
@@ -110,7 +197,8 @@ class _DiaryPageState extends State<DiaryPage> {
                   onPressed: _saveEntry,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: buttonColor,
-                    padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 12),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 30, vertical: 12),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(30),
                     ),
@@ -131,7 +219,8 @@ class _DiaryPageState extends State<DiaryPage> {
                   },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Colors.redAccent,
-                    padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 12),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 30, vertical: 12),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(30),
                     ),
@@ -161,7 +250,7 @@ class _DiaryPageState extends State<DiaryPage> {
             ),
             const SizedBox(height: 10),
 
-            // List of entries
+            // List of entries (Realtime)
             Expanded(
               child: _entries.isEmpty
                   ? const Center(
@@ -189,31 +278,30 @@ class _DiaryPageState extends State<DiaryPage> {
                                 fontFamily: 'Poppins',
                               ),
                             ),
-                            subtitle: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  entry['text'] ?? '',
-                                  style: const TextStyle(
-                                    fontSize: 14,
-                                    fontFamily: 'Poppins',
-                                  ),
-                                ),
-                                const SizedBox(height: 6),
-                                Text(
-                                  entry['datetime'] ?? '',
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    color: Colors.grey,
-                                    fontFamily: 'Poppins',
-                                  ),
-                                ),
-                              ],
+                            subtitle: Text(
+                              entry['datetime'] ?? '',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: Colors.grey,
+                                fontFamily: 'Poppins',
+                              ),
                             ),
                             trailing: IconButton(
-                              icon: const Icon(Icons.delete, color: Colors.redAccent),
-                              onPressed: () => _deleteEntry(index),
+                              icon: const Icon(Icons.delete,
+                                  color: Colors.redAccent),
+                              onPressed: () => _deleteEntry(entry['id']),
                             ),
+                            onTap: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) => DiaryViewPage(
+                                    diaryEntry:
+                                        "${entry['title']}\n\n${entry['text']}\n\n${entry['datetime']}",
+                                  ),
+                                ),
+                              );
+                            },
                           ),
                         );
                       },
